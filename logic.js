@@ -1,0 +1,13 @@
+// Teerandaaz: a bow, a wind, and a mango that has done nothing wrong. Distances are in metres.
+export const G = 9.8, PLACES = [{ name: 'The school ground', d: 30, wind: 1.5, kind: 'target', arrows: 6, need: 32 }, { name: 'The windy hill', d: 45, wind: 5, kind: 'target', arrows: 6, need: 30 }, { name: 'The swinging mango', d: 35, wind: 2.5, kind: 'mango', arrows: 6, need: 28 }, { name: 'The king’s fair', d: 60, wind: 6, kind: 'mango', arrows: 8, need: 34 }];
+export const start = (k, r = Math.random) => { const g = { k, v: PLACES[k], r, left: PLACES[k].arrows, points: 0, stuck: [], fly: null, t: 0, last: null, done: false }; blow(g); return g; };
+const blow = (g) => { g.wind = (g.r() * 2 - 1) * g.v.wind; };
+// The middle of the target: height over the ground, and sideways place.
+export const middle = (g, t = g.t) => (g.v.kind === 'mango' ? [Math.sin(t * 1.3) * 1.1, 1.9 - Math.cos(t * 2.6) * 0.12] : [0, 1.5]);
+export const speed = (power) => 28 + 30 * Math.max(0, Math.min(1, power));
+export function shoot(g, side, up, power) { if (g.fly || g.done) return false; const v = speed(power); g.fly = { x: 0, y: 1.6, z: 0, vx: Math.sin(side) * Math.cos(up) * v, vy: Math.sin(up) * v, vz: Math.cos(side) * Math.cos(up) * v }; g.left--; return true; }
+export const score = (g, r) => (g.v.kind === 'mango' ? (r < 0.16 ? 10 : r < 0.32 ? 7 : r < 0.5 ? 4 : 0) : r > 0.8 ? 0 : 10 - Math.floor(r / 0.08));
+export function step(g, dt) { g.t += dt; const a = g.fly; if (!a) return g; const z = a.z; a.vx += g.wind * 0.55 * dt; a.vy -= G * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt; const land = a.y <= 0, there = a.z >= g.v.d; if (there || land) { let p = 0; if (there) { const k = (g.v.d - z) / (a.z - z), x = a.x - a.vx * dt * (1 - k), y = a.y - a.vy * dt * (1 - k), [mx, my] = middle(g); p = score(g, Math.hypot(x - mx, y - my)); g.last = { p, x: x - mx, y: y - my }; if (p) g.stuck.push([x - mx, y - my]); } else g.last = { p: 0, short: true }; g.points += p; g.fly = null; blow(g); if (!g.left) g.done = g.points >= g.v.need ? 'won' : 'lost'; } return g; }
+export const stars = (g) => (g.done !== 'won' ? 0 : g.points >= g.v.arrows * 8.5 ? 3 : g.points >= g.v.arrows * 7 ? 2 : 1);
+// The perfect shot for a given power, for the tests: flight time, drop and wind are known.
+export function perfect(g, power) { const v = speed(power), T = g.v.d / v; let m = middle(g, g.t + T); const up = Math.asin((m[1] - 1.6 + (G * T * T) / 2) / (v * T)), t = g.v.d / (v * Math.cos(up)); m = middle(g, g.t + t); return [(m[0] - (g.wind * 0.55 * t * t) / 2) / (v * Math.cos(up) * t), Math.asin((m[1] - 1.6 + (G * t * t) / 2) / (v * t))]; }
